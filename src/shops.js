@@ -6,6 +6,7 @@ const LOCAL_ORDERS_KEY = 'cake-studio-local-orders-v1';
 const BAKER_SESSION_KEY = 'cake-studio-baker-session-v1';
 
 export const DECO_PRICES = {
+  doll: 450,
   flower: 180,
   marigold: 160,
   dholki: 380,
@@ -26,7 +27,7 @@ export const DECO_PRICES = {
   leaf: 100,
 };
 
-export const BAKERY_SPECIALTIES = ['Mehndi', 'Nikah', 'Wedding', 'Graduation', 'Birthday', 'Chocolate', 'Luxury', 'Vintage', 'Floral'];
+export const BAKERY_SPECIALTIES = ['Princess', 'Mehndi', 'Nikah', 'Wedding', 'Graduation', 'Birthday', 'Chocolate', 'Luxury', 'Vintage', 'Floral'];
 export const PAKISTAN_CITIES = ['Lahore', 'Karachi', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar'];
 
 export const BAKER_PACKAGES = [
@@ -236,11 +237,13 @@ export function slugifyShop(name) {
 export function estimateForBakery(design, bakery = null) {
   const cp = bakery?.customPricing;
   const shapeBase =
-    design.shape === 'heart'
-      ? Number(cp?.heart) || 2300
-      : design.shape === 'square'
-        ? Number(cp?.square) || 2100
-        : Number(cp?.round) || 1800;
+    design.shape === 'doll'
+      ? Number(cp?.doll) || 2800
+      : design.shape === 'heart'
+        ? Number(cp?.heart) || 2300
+        : design.shape === 'square'
+          ? Number(cp?.square) || 2100
+          : Number(cp?.round) || 1800;
   const perTier = Number(cp?.tierAdd) >= 0 && cp?.tierAdd !== undefined ? Number(cp.tierAdd) : 900;
   const frostingAdd = { buttercream: 0, fondant: 350, 'whipped cream': 200, ganache: 400 }[design.frosting] || 0;
   return (

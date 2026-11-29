@@ -5,6 +5,7 @@ import * as THREE from 'three';
 
 const TIER_HEIGHT = 0.72;
 const TYPES = [
+  'doll',
   'flower',
   'marigold',
   'dholki',
@@ -27,6 +28,7 @@ const TYPES = [
 export const decorationTypes = TYPES;
 
 const DEFAULT_DECO_COLORS = {
+  doll: '#f28cb1',
   flower: '#f4b6c2',
   marigold: '#f59e0b',
   dholki: '#8c3f21',
@@ -47,15 +49,37 @@ const DEFAULT_DECO_COLORS = {
   leaf: '#6b8e6b',
 };
 
+function getDollLayout(tiers) {
+  const baseTiers = Math.max(0, tiers - 1);
+  const skirtY = baseTiers * TIER_HEIGHT;
+  const skirtH = tiers === 1 ? 1.08 : tiers === 2 ? 0.96 : 0.88;
+  const skirtR = tiers === 1 ? 0.92 : tiers === 2 ? 0.74 : 0.58;
+  return { baseTiers, skirtY, skirtH, skirtR, waistY: skirtY + skirtH };
+}
+
 export function newDecoration(type, design) {
   const n = (design.objects || []).length;
+  if (design.shape === 'doll') {
+    const { skirtY, skirtH, skirtR } = getDollLayout(design.tiers);
+    const angle = (n * 1.15) - 0.6;
+    const v = 0.25 + ((n * 0.19) % 0.45);
+    const r = 0.14 + (skirtR - 0.14) * Math.pow(1 - v, 0.68) * (1 + 0.12 * Math.sin(v * Math.PI)) + 0.025;
+    return {
+      id: crypto.randomUUID(),
+      type,
+      position: [Math.sin(angle) * r, skirtY + v * skirtH, Math.cos(angle) * r],
+      rotation: [0, angle, 0],
+      scale: type === 'doll' ? 0.9 : 0.85,
+      color: DEFAULT_DECO_COLORS[type] || '#e6c992',
+    };
+  }
   const topRadius = Math.max(0.32, 0.9 - (design.tiers - 1) * 0.16);
-  const spread = Math.min(0.34, topRadius * 0.55);
+  const spread = type === 'doll' ? 0 : Math.min(0.34, topRadius * 0.55);
   return {
     id: crypto.randomUUID(),
     type,
     position: [Math.cos(n * 2.4) * spread, design.tiers * TIER_HEIGHT + 0.015, Math.sin(n * 2.4) * spread],
-    rotation: [0, (n * 0.8) % (Math.PI * 2), 0],
+    rotation: [0, type === 'doll' ? 0 : (n * 0.8) % (Math.PI * 2), 0],
     scale: 1,
     color: DEFAULT_DECO_COLORS[type] || '#e6c992',
   };
@@ -1471,8 +1495,371 @@ function RealisticCrescent({ color }) {
   );
 }
 
+/* ── 19. Sculpted 3D Princess / Barbie Doll Topper ── */
+function RealisticPrincessDoll({ color = '#f28cb1', accentColor = '#fff6f9', withMiniSkirt = true, scale = 1 }) {
+  const { bodiceGeom, leftArmGeom, rightArmGeom, hairStrands, miniSkirtGeom, faceTex, trimColor } = useMemo(() => {
+    const base = new THREE.Color(color || '#f28cb1');
+    const trim = accentColor || '#' + base.clone().lerp(new THREE.Color('#ffffff'), 0.65).getHexString();
+
+    // Sculpted sweetheart corset bodice (waist -> bust -> collar)
+    const bPts = [
+      new THREE.Vector2(0.088, 0.0),
+      new THREE.Vector2(0.072, 0.055),
+      new THREE.Vector2(0.078, 0.11),
+      new THREE.Vector2(0.104, 0.175),
+      new THREE.Vector2(0.112, 0.225),
+      new THREE.Vector2(0.092, 0.258),
+      new THREE.Vector2(0.055, 0.268),
+      new THREE.Vector2(0.001, 0.27),
+    ];
+    const bodice = new THREE.LatheGeometry(bPts, 28);
+    bodice.computeVertexNormals();
+
+    // Left arm gracefully resting at hip/waist
+    const lCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.105, 0.25, 0.0),
+      new THREE.Vector3(-0.175, 0.165, 0.025),
+      new THREE.Vector3(-0.155, 0.075, 0.055),
+      new THREE.Vector3(-0.095, 0.045, 0.06),
+    ]);
+    const leftArm = new THREE.TubeGeometry(lCurve, 18, 0.023, 10, false);
+
+    // Right arm delicately poised outward like a princess wave
+    const rCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.105, 0.25, 0.0),
+      new THREE.Vector3(0.18, 0.185, 0.03),
+      new THREE.Vector3(0.225, 0.135, 0.075),
+      new THREE.Vector3(0.235, 0.165, 0.105),
+    ]);
+    const rightArm = new THREE.TubeGeometry(rCurve, 18, 0.023, 10, false);
+
+    // Flowing wavy princess hair strands cascading behind shoulders
+    const strands = Array.from({ length: 11 }, (_, i) => {
+      const t = (i / 10) * 2 - 1; // -1..1
+      const spreadX = t * 0.125;
+      const backZ = -0.055 - (1 - Math.abs(t)) * 0.055;
+      const c = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(spreadX * 0.6, 0.455, backZ * 0.5),
+        new THREE.Vector3(spreadX * 0.95, 0.36, backZ - 0.02),
+        new THREE.Vector3(spreadX * 1.15, 0.24, backZ - 0.035 + Math.sin(i) * 0.014),
+        new THREE.Vector3(spreadX * 1.05, 0.12, backZ - 0.015),
+      ]);
+      return new THREE.TubeGeometry(c, 16, 0.024, 8, false);
+    });
+
+    // Optional mini ruffled ballgown tutu skirt (for standalone topper on round/square/heart cakes)
+    let mSkirt = null;
+    if (withMiniSkirt) {
+      const radialSegs = 48;
+      const heightSegs = 12;
+      const h = 0.26;
+      const verts = [];
+      const idx = [];
+      for (let yIdx = 0; yIdx <= heightSegs; yIdx++) {
+        const v = yIdx / heightSegs; // 0 = hem, 1 = waist
+        const baseR = 0.088 + (0.28 - 0.088) * Math.pow(1 - v, 0.72);
+        for (let xIdx = 0; xIdx <= radialSegs; xIdx++) {
+          const theta = (xIdx / radialSegs) * Math.PI * 2;
+          const pleat = 0.02 * (1 - v) * Math.sin(theta * 12);
+          const r = baseR + pleat;
+          verts.push(Math.cos(theta) * r, v * h, Math.sin(theta) * r);
+        }
+      }
+      for (let yIdx = 0; yIdx < heightSegs; yIdx++) {
+        for (let xIdx = 0; xIdx < radialSegs; xIdx++) {
+          const a = yIdx * (radialSegs + 1) + xIdx;
+          const b = a + radialSegs + 1;
+          idx.push(a, a + 1, b, b, a + 1, b + 1);
+        }
+      }
+      mSkirt = new THREE.BufferGeometry();
+      mSkirt.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      mSkirt.setIndex(idx);
+      mSkirt.computeVertexNormals();
+    }
+
+    // Delicate painted porcelain doll face texture
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    let fTex = null;
+    if (ctx) {
+      ctx.fillStyle = '#f3cab2';
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Front of sphere UV sits around u = 0.25 (x = 128) or u = 0.5 depending on rotation;
+      // center at x = 256 and rotate head Y by -Math.PI/2 so x=256 faces +Z cleanly.
+      const cx = 256;
+      const cy = 132;
+
+      // Soft rosy cheek blush
+      [-34, 34].forEach((dx) => {
+        const g = ctx.createRadialGradient(cx + dx, cy + 16, 2, cx + dx, cy + 16, 20);
+        g.addColorStop(0, 'rgba(232, 128, 148, 0.42)');
+        g.addColorStop(1, 'rgba(232, 128, 148, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx + dx, cy + 16, 20, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Delicate arched eyebrows
+      ctx.strokeStyle = '#6e472b';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      [-24, 24].forEach((dx) => {
+        const dir = dx < 0 ? -1 : 1;
+        ctx.beginPath();
+        ctx.moveTo(cx + dx - 12 * dir, cy - 17);
+        ctx.quadraticCurveTo(cx + dx, cy - 24, cx + dx + 12 * dir, cy - 15);
+        ctx.stroke();
+      });
+
+      // Expressive doll eyes with iris, pupil, lashes & sparkle catchlight
+      [-23, 23].forEach((dx) => {
+        // White sclera
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(cx + dx, cy - 2, 11, 8.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Warm hazel/blue iris
+        ctx.fillStyle = '#4e7ca8';
+        ctx.beginPath();
+        ctx.arc(cx + dx, cy - 2, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        // Pupil
+        ctx.fillStyle = '#1b1412';
+        ctx.beginPath();
+        ctx.arc(cx + dx, cy - 2, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+        // Catchlight sparkle
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(cx + dx - 2.2, cy - 4.2, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+        // Upper curved eyeliner & winged lash
+        ctx.strokeStyle = '#241714';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx + dx, cy + 1, 11.5, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+      });
+
+      // Subtle nose highlight
+      ctx.fillStyle = 'rgba(210, 152, 128, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 11, 3.5, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sweet smiling rose-pink lips
+      ctx.fillStyle = '#d96b88';
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, cy + 25);
+      ctx.quadraticCurveTo(cx - 5, cy + 20, cx, cy + 23);
+      ctx.quadraticCurveTo(cx + 5, cy + 20, cx + 12, cy + 25);
+      ctx.quadraticCurveTo(cx, cy + 35, cx - 12, cy + 25);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(145, 42, 70, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, cy + 25.5);
+      ctx.quadraticCurveTo(cx, cy + 29, cx + 10, cy + 25.5);
+      ctx.stroke();
+
+      fTex = new THREE.CanvasTexture(canvas);
+      fTex.colorSpace = THREE.SRGBColorSpace;
+      fTex.needsUpdate = true;
+    }
+
+    return {
+      bodiceGeom: bodice,
+      leftArmGeom: leftArm,
+      rightArmGeom: rightArm,
+      hairStrands: strands,
+      miniSkirtGeom: mSkirt,
+      faceTex: fTex,
+      trimColor: trim,
+    };
+  }, [color, accentColor, withMiniSkirt]);
+
+  useEffect(() => {
+    return () => {
+      bodiceGeom.dispose();
+      leftArmGeom.dispose();
+      rightArmGeom.dispose();
+      hairStrands.forEach((g) => g.dispose());
+      if (miniSkirtGeom) miniSkirtGeom.dispose();
+      if (faceTex) faceTex.dispose();
+    };
+  }, [bodiceGeom, leftArmGeom, rightArmGeom, hairStrands, miniSkirtGeom, faceTex]);
+
+  const yOffset = withMiniSkirt ? 0.25 : 0;
+  const skinMat = { color: '#f3cab2', roughness: 0.42, clearcoat: 0.14, sheen: 0.35, sheenColor: '#ffe8dc' };
+  const hairColor = '#e2b254';
+
+  return (
+    <group scale={scale}>
+      {/* Mini ballgown tutu base when placed as standalone topper */}
+      {withMiniSkirt && miniSkirtGeom && (
+        <group>
+          <mesh geometry={miniSkirtGeom} castShadow receiveShadow>
+            <meshPhysicalMaterial color={color} roughness={0.38} clearcoat={0.22} sheen={0.75} sheenColor={trimColor} side={THREE.DoubleSide} />
+          </mesh>
+          {/* Hem pearl border */}
+          {Array.from({ length: 18 }, (_, i) => {
+            const a = (i / 18) * Math.PI * 2;
+            return (
+              <mesh key={'hp' + i} position={[Math.cos(a) * 0.275, 0.015, Math.sin(a) * 0.275]}>
+                <sphereGeometry args={[0.018, 8, 8]} />
+                <meshPhysicalMaterial color={trimColor} roughness={0.2} clearcoat={0.85} />
+              </mesh>
+            );
+          })}
+        </group>
+      )}
+
+      <group position={[0, yOffset, 0]}>
+        {/* Ruffled waist peplum petals & pearl waist belt */}
+        {Array.from({ length: 12 }, (_, i) => {
+          const a = (i / 12) * Math.PI * 2;
+          return (
+            <mesh
+              key={'pep' + i}
+              position={[Math.cos(a) * 0.098, 0.015, Math.sin(a) * 0.098]}
+              rotation={[0.48, -a + Math.PI / 2, 0]}
+              scale={[1.25, 0.55, 0.85]}
+              castShadow
+            >
+              <sphereGeometry args={[0.044, 12, 10]} />
+              <meshPhysicalMaterial color={trimColor} roughness={0.44} clearcoat={0.2} sheen={0.65} sheenColor="#ffffff" />
+            </mesh>
+          );
+        })}
+        <mesh position={[0, 0.035, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.082, 0.014, 10, 28]} />
+          <meshPhysicalMaterial color="#fff9f0" roughness={0.18} clearcoat={0.9} iridescence={0.4} />
+        </mesh>
+
+        {/* Sculpted fitted corset bodice */}
+        <mesh geometry={bodiceGeom} castShadow>
+          <meshPhysicalMaterial color={color} roughness={0.34} clearcoat={0.28} sheen={0.85} sheenColor={trimColor} />
+        </mesh>
+
+        {/* Sweetheart pearl neckline trim */}
+        {Array.from({ length: 14 }, (_, i) => {
+          const a = (i / 14) * Math.PI * 2;
+          return (
+            <mesh key={'nk' + i} position={[Math.cos(a) * 0.098, 0.242 - Math.abs(Math.cos(a)) * 0.012, Math.sin(a) * 0.098]}>
+              <sphereGeometry args={[0.012, 8, 8]} />
+              <meshPhysicalMaterial color="#fffaf2" roughness={0.15} clearcoat={0.95} />
+            </mesh>
+          );
+        })}
+
+        {/* Off-shoulder puffed satin cap sleeves */}
+        {[-1, 1].map((s) => (
+          <mesh key={'slv' + s} position={[s * 0.112, 0.248, 0]} scale={[1.1, 0.82, 0.95]} castShadow>
+            <sphereGeometry args={[0.04, 14, 12]} />
+            <meshPhysicalMaterial color={trimColor} roughness={0.38} clearcoat={0.25} sheen={0.8} sheenColor="#ffffff" />
+          </mesh>
+        ))}
+
+        {/* Upper chest, shoulders & slender neck */}
+        <mesh position={[0, 0.272, 0]} scale={[1.25, 0.55, 0.85]} castShadow>
+          <sphereGeometry args={[0.082, 18, 14]} />
+          <meshPhysicalMaterial {...skinMat} />
+        </mesh>
+        <mesh position={[0, 0.335, 0]} castShadow>
+          <cylinderGeometry args={[0.032, 0.038, 0.09, 16]} />
+          <meshPhysicalMaterial {...skinMat} />
+        </mesh>
+        {/* Delicate pearl necklace */}
+        <mesh position={[0, 0.305, 0.004]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.042, 0.006, 8, 24]} />
+          <meshPhysicalMaterial color="#fffdf8" roughness={0.12} clearcoat={1} />
+        </mesh>
+
+        {/* Graceful posed arms & delicate hands */}
+        <mesh geometry={leftArmGeom} castShadow>
+          <meshPhysicalMaterial {...skinMat} />
+        </mesh>
+        <mesh position={[-0.095, 0.045, 0.06]}>
+          <sphereGeometry args={[0.022, 10, 10]} />
+          <meshPhysicalMaterial {...skinMat} />
+        </mesh>
+        <mesh geometry={rightArmGeom} castShadow>
+          <meshPhysicalMaterial {...skinMat} />
+        </mesh>
+        <mesh position={[0.235, 0.165, 0.105]}>
+          <sphereGeometry args={[0.022, 10, 10]} />
+          <meshPhysicalMaterial {...skinMat} />
+        </mesh>
+
+        {/* Sculpted oval head with painted porcelain doll face facing +Z */}
+        <mesh position={[0, 0.435, 0.004]} rotation={[0, -Math.PI / 2, 0]} scale={[0.92, 1.08, 0.94]} castShadow>
+          <sphereGeometry args={[0.098, 28, 22]} />
+          <meshPhysicalMaterial map={faceTex} color="#ffffff" roughness={0.4} clearcoat={0.14} sheen={0.3} sheenColor="#ffe8dc" />
+        </mesh>
+
+        {/* Voluminous princess hair: crown cap, side-swept bangs, royal bun & flowing locks */}
+        <mesh position={[0, 0.452, -0.012]} scale={[1.02, 1.06, 1.04]} castShadow>
+          <sphereGeometry args={[0.102, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
+          <meshPhysicalMaterial color={hairColor} roughness={0.42} clearcoat={0.22} sheen={0.9} sheenColor="#fff1c4" />
+        </mesh>
+        {/* Side-swept bangs framing face */}
+        <mesh position={[-0.042, 0.495, 0.058]} rotation={[0.25, 0.35, -0.42]} scale={[1.3, 0.65, 0.7]} castShadow>
+          <sphereGeometry args={[0.052, 14, 12]} />
+          <meshPhysicalMaterial color={hairColor} roughness={0.42} clearcoat={0.2} sheen={0.85} sheenColor="#fff1c4" />
+        </mesh>
+        <mesh position={[0.052, 0.492, 0.052]} rotation={[0.2, -0.4, 0.45]} scale={[1.15, 0.6, 0.68]} castShadow>
+          <sphereGeometry args={[0.046, 14, 12]} />
+          <meshPhysicalMaterial color={hairColor} roughness={0.42} clearcoat={0.2} sheen={0.85} sheenColor="#fff1c4" />
+        </mesh>
+        {/* High royal princess updo bun */}
+        <mesh position={[0, 0.562, -0.025]} scale={[1.05, 0.88, 1.0]} castShadow>
+          <sphereGeometry args={[0.068, 20, 16]} />
+          <meshPhysicalMaterial color={hairColor} roughness={0.4} clearcoat={0.25} sheen={0.9} sheenColor="#fff1c4" />
+        </mesh>
+        {/* Flowing wavy back locks */}
+        {hairStrands.map((g, i) => (
+          <mesh key={'hs' + i} geometry={g} castShadow>
+            <meshPhysicalMaterial color={hairColor} roughness={0.44} clearcoat={0.2} sheen={0.85} sheenColor="#fff1c4" />
+          </mesh>
+        ))}
+
+        {/* Sparkling golden crystal princess tiara */}
+        <group position={[0, 0.545, 0.036]} rotation={[-0.22, 0, 0]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.062, 0.0065, 8, 24, Math.PI]} />
+            <meshPhysicalMaterial color="#ecc76b" roughness={0.14} metalness={0.92} clearcoat={0.8} />
+          </mesh>
+          {[-0.45, -0.22, 0, 0.22, 0.45].map((ang, i) => {
+            const peakH = i === 2 ? 0.042 : i === 1 || i === 3 ? 0.028 : 0.018;
+            return (
+              <group key={'tg' + i} position={[Math.sin(ang) * 0.06, peakH * 0.5, Math.cos(ang) * 0.06 - 0.06]}>
+                <mesh>
+                  <coneGeometry args={[0.008, peakH, 5]} />
+                  <meshPhysicalMaterial color="#ecc76b" roughness={0.14} metalness={0.92} clearcoat={0.8} />
+                </mesh>
+                <mesh position={[0, peakH * 0.52, 0.003]}>
+                  <octahedronGeometry args={[i === 2 ? 0.011 : 0.007, 0]} />
+                  <meshPhysicalMaterial color="#ffffff" roughness={0.05} metalness={0.2} clearcoat={1} iridescence={0.8} />
+                </mesh>
+              </group>
+            );
+          })}
+        </group>
+      </group>
+    </group>
+  );
+}
+
 function DecorationShape({ object }) {
   switch (object.type) {
+    case 'doll':
+      return <RealisticPrincessDoll color={object.color} withMiniSkirt />;
     case 'flower':
       return <SugarRose color={object.color} />;
     case 'marigold':
@@ -1563,6 +1950,168 @@ function RoundedCakeGeometry({ radius, height = TIER_HEIGHT }) {
   useEffect(() => () => geom.dispose(), [geom]);
 
   return <primitive object={geom} attach="geometry" />;
+}
+
+/* ── Fluted Princess Ballgown Dome Skirt Geometry ── */
+function DollSkirtGeometry({ radius = 0.92, height = 1.08, ribbed = false }) {
+  const geom = useMemo(() => {
+    const radialSegs = 72;
+    const heightSegs = 28;
+    const waistR = 0.135;
+    const verts = [];
+    const idx = [];
+
+    for (let yIdx = 0; yIdx <= heightSegs; yIdx++) {
+      const v = yIdx / heightSegs; // 0 = hem (bottom), 1 = waist (top)
+      // Lush bell-shaped crinoline ballgown silhouette
+      const bell = Math.pow(1 - v, 0.68) * (1 + 0.14 * Math.sin(v * Math.PI));
+      const baseR = waistR + (radius - waistR) * bell;
+      const pleatAmp = (ribbed ? 0.034 : 0.018) * (1 - v) * (1 - 0.35 * v);
+      const pleatFreq = ribbed ? 22 : 14;
+      for (let xIdx = 0; xIdx <= radialSegs; xIdx++) {
+        const theta = (xIdx / radialSegs) * Math.PI * 2;
+        const r = Math.max(0.05, baseR + pleatAmp * Math.sin(theta * pleatFreq + v * 0.35));
+        verts.push(Math.cos(theta) * r, v * height, Math.sin(theta) * r);
+      }
+    }
+
+    for (let yIdx = 0; yIdx < heightSegs; yIdx++) {
+      for (let xIdx = 0; xIdx < radialSegs; xIdx++) {
+        const a = yIdx * (radialSegs + 1) + xIdx;
+        const b = a + radialSegs + 1;
+        idx.push(a, a + 1, b, b, a + 1, b + 1);
+      }
+    }
+
+    // Cap bottom cleanly so there are no underside holes
+    const bottomCenter = verts.length / 3;
+    verts.push(0, 0, 0);
+    for (let xIdx = 0; xIdx < radialSegs; xIdx++) {
+      idx.push(bottomCenter, xIdx + 1, xIdx);
+    }
+
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  }, [radius, height, ribbed]);
+
+  useEffect(() => () => geom.dispose(), [geom]);
+
+  return <primitive object={geom} attach="geometry" />;
+}
+
+/* ── Princess Ballgown Dress Details (Rosette swirls, Lambeth pearl swags, ruffled hem & waist lace) ── */
+function DollDressDetails({ radius, height, design, tierColor }) {
+  const piping = design.piping || 'none';
+  const pipingColor = design.pipingColor || '#fff8ed';
+  const accentColor = design.topColor || pipingColor;
+  const waistR = 0.135;
+
+  const radiusAtV = (v) => {
+    const bell = Math.pow(1 - v, 0.68) * (1 + 0.14 * Math.sin(v * Math.PI));
+    return waistR + (radius - waistR) * bell;
+  };
+
+  return (
+    <group>
+      {/* Hem scalloped piping / pearl trim around bottom of ballgown */}
+      {Array.from({ length: 44 }, (_, i) => {
+        const a = (i / 44) * Math.PI * 2;
+        const r = radius + 0.015;
+        return (
+          <mesh key={'hem' + i} position={[Math.cos(a) * r, 0.028, Math.sin(a) * r]} scale={[1.2, 0.85, 1.0]} castShadow>
+            <sphereGeometry args={[0.036, 10, 8]} />
+            <meshPhysicalMaterial color={pipingColor} roughness={0.62} clearcoat={0.18} />
+          </mesh>
+        );
+      })}
+
+      {/* Shell piping: 2 cascading horizontal ruffle lace tiers across the skirt */}
+      {piping === 'shell' &&
+        [0.24, 0.52, 0.76].map((v, rowIdx) => {
+          const r = radiusAtV(v) + 0.022;
+          const cnt = Math.max(18, Math.round(r * 46));
+          return Array.from({ length: cnt }, (_, i) => {
+            const a = (i / cnt) * Math.PI * 2 + rowIdx * 0.2;
+            return (
+              <mesh
+                key={`sh-${rowIdx}-${i}`}
+                position={[Math.cos(a) * r, v * height, Math.sin(a) * r]}
+                scale={[1.25, 0.75, 1.05]}
+                castShadow
+              >
+                <sphereGeometry args={[0.038, 10, 8]} />
+                <meshPhysicalMaterial color={rowIdx === 2 ? accentColor : pipingColor} roughness={0.65} clearcoat={0.14} />
+              </mesh>
+            );
+          });
+        })}
+
+      {/* Rosette piping: lush buttercream rosette gown wrapping the dome */}
+      {piping === 'rosette' &&
+        [0.14, 0.34, 0.54, 0.74].map((v, rowIdx) => {
+          const r = radiusAtV(v) + 0.028;
+          const cnt = Math.max(10, Math.round(r * 24));
+          const col = rowIdx % 2 === 0 ? tierColor : pipingColor;
+          return Array.from({ length: cnt }, (_, i) => {
+            const a = (i / cnt) * Math.PI * 2 + rowIdx * 0.35;
+            return (
+              <group key={`ros-${rowIdx}-${i}`} position={[Math.cos(a) * r, v * height, Math.sin(a) * r]} rotation={[0, -a + Math.PI / 2, 0]}>
+                <mesh castShadow>
+                  <sphereGeometry args={[0.068, 12, 10]} />
+                  <meshPhysicalMaterial color={col} roughness={0.68} clearcoat={0.12} />
+                </mesh>
+                <mesh position={[0, 0, 0.048]}>
+                  <torusGeometry args={[0.036, 0.015, 8, 16]} />
+                  <meshPhysicalMaterial color={pipingColor} roughness={0.62} clearcoat={0.16} />
+                </mesh>
+              </group>
+            );
+          });
+        })}
+
+      {/* Lambeth piping: royal draped pearl swags + golden/pearl medallions down the princess gown */}
+      {piping === 'lambeth' &&
+        [0.34, 0.66].map((vBase, tierIdx) => {
+          const swags = tierIdx === 0 ? 10 : 8;
+          return Array.from({ length: swags * 7 }, (_, idx) => {
+            const seg = Math.floor(idx / 7);
+            const step = idx % 7;
+            const localT = step / 6;
+            const a = ((seg + localT) / swags) * Math.PI * 2;
+            const droopV = Math.max(0.06, vBase - Math.sin(localT * Math.PI) * 0.16);
+            const r = radiusAtV(droopV) + 0.024;
+            const isKnot = step === 0 || step === 6;
+            return (
+              <mesh key={`lmb-${tierIdx}-${idx}`} position={[Math.cos(a) * r, droopV * height, Math.sin(a) * r]} castShadow>
+                <sphereGeometry args={[isKnot ? 0.032 : 0.018, 10, 8]} />
+                <meshPhysicalMaterial
+                  color={isKnot ? accentColor : pipingColor}
+                  roughness={isKnot ? 0.25 : 0.5}
+                  metalness={isKnot ? 0.25 : 0.05}
+                  clearcoat={0.7}
+                />
+              </mesh>
+            );
+          });
+        })}
+
+      {/* Princess front V-panel pearl accents for couture gown look */}
+      {Array.from({ length: 7 }, (_, i) => {
+        const v = 0.16 + i * 0.11;
+        const r = radiusAtV(v) + 0.02;
+        const spread = (1 - v) * 0.48;
+        return [-1, 1].map((s) => (
+          <mesh key={`vp-${i}-${s}`} position={[Math.sin(s * spread) * r, v * height, Math.cos(s * spread) * r]}>
+            <sphereGeometry args={[0.016, 8, 8]} />
+            <meshPhysicalMaterial color="#fffaf2" roughness={0.14} clearcoat={0.95} iridescence={0.4} />
+          </mesh>
+        ));
+      })}
+    </group>
+  );
 }
 
 /* ── Heart cake tier geometry ── */
@@ -2015,7 +2564,7 @@ function CakeMessage({
   const frontR = 0.9 - tierIdx * 0.16;
   const frontY = tierIdx * TIER_HEIGHT + TIER_HEIGHT / 2;
 
-  const activeBgColor = placement === 'front' ? frontTierColor : surfaceColor;
+  const activeBgColor = shape === 'doll' && placement === 'top' ? '#f5f0ea' : placement === 'front' ? frontTierColor : surfaceColor;
   const isTopper = placement === 'topper';
   const textColor = ts.color || (isTopper ? '#d4a644' : isDarkHex(activeBgColor) ? '#fff4e3' : '#49352f');
 
@@ -2213,7 +2762,30 @@ function CakeMessage({
     );
   }
 
-  // 3. Default: flat iced lettering on top of the cake
+  // 3. Default: flat iced lettering on top of the cake (or on the front cake board for Princess Doll cakes)
+  if (shape === 'doll') {
+    const boardW = Math.min(1.25, 1.05) * sizeScale;
+    const boardH = boardW * 0.36;
+    return (
+      <group
+        position={[offset[0], 0.012, 1.02 + Math.max(-0.12, Math.min(0.16, offset[1]))]}
+        rotation={[-Math.PI / 2, 0, rotRad]}
+        {...pointerHandlers}
+      >
+        <mesh>
+          <planeGeometry args={[boardW, boardH]} />
+          <meshStandardMaterial map={texture} transparent depthWrite={false} roughness={0.5} />
+        </mesh>
+        {selected && (
+          <mesh position={[0, 0, 0.005]}>
+            <ringGeometry args={[Math.max(0.18, boardH * 0.56), Math.max(0.2, boardH * 0.56 + 0.02), 36]} />
+            <meshBasicMaterial color="#4dabf7" transparent opacity={0.78} depthTest={false} />
+          </mesh>
+        )}
+      </group>
+    );
+  }
+
   return (
     <group position={[offset[0], top + 0.032, offset[1]]} rotation={[-Math.PI / 2, 0, rotRad]} {...pointerHandlers}>
       <mesh>
@@ -2230,10 +2802,73 @@ function CakeMessage({
   );
 }
 
-/* ── Main cake mesh (tiers with per-tier & top-surface colors) ── */
+/* ── Main cake mesh (tiers with per-tier & top-surface colors + Princess Doll ballgown mode) ── */
 function CakeMesh({ design, cakeMeshes }) {
   cakeMeshes.current.length = design.tiers;
   const tierColors = Array.isArray(design.tierColors) ? design.tierColors : [];
+
+  if (design.shape === 'doll') {
+    const { baseTiers, skirtY, skirtH, skirtR } = getDollLayout(design.tiers);
+    const gownColor = tierColors[design.tiers - 1] || design.icingColor;
+    const gownMatProps = frostingMaterial(design, gownColor);
+    const bodiceColor = design.topColor || gownColor;
+
+    return (
+      <group>
+        {/* Optional cylindrical base tiers underneath the ballgown dome */}
+        {Array.from({ length: baseTiers }, (_, i) => {
+          const radius = 0.92 - i * 0.16;
+          const y = i * TIER_HEIGHT;
+          const tierColor = tierColors[i] || design.icingColor;
+          const matProps = frostingMaterial(design, tierColor);
+          return (
+            <group key={i} position={[0, y, 0]}>
+              <mesh
+                ref={(el) => {
+                  cakeMeshes.current[i] = el;
+                }}
+                userData={{ cakeSurface: true }}
+                castShadow
+                receiveShadow
+                position={[0, TIER_HEIGHT / 2, 0]}
+              >
+                <RoundedCakeGeometry radius={radius} height={TIER_HEIGHT} />
+                <meshPhysicalMaterial {...matProps} />
+              </mesh>
+              {i > 0 && <SpongeLayer radius={radius} y={0} flavour={design.flavour} />}
+              <PipingDetail shape="round" radius={radius} design={design} />
+              <RibbingDetail shape="round" radius={radius} color={tierColor} design={design} />
+              <DripDetail shape="round" radius={radius} design={design} />
+            </group>
+          );
+        })}
+
+        {/* Sculpted Ballgown Dome Skirt + Integrated Princess Doll rising from waist */}
+        <group position={[0, skirtY, 0]}>
+          <mesh
+            ref={(el) => {
+              cakeMeshes.current[baseTiers] = el;
+            }}
+            userData={{ cakeSurface: true }}
+            castShadow
+            receiveShadow
+          >
+            <DollSkirtGeometry radius={skirtR} height={skirtH} ribbed={design.texture === 'ribbed'} />
+            <meshPhysicalMaterial {...gownMatProps} />
+          </mesh>
+          <DollDressDetails radius={skirtR} height={skirtH} design={design} tierColor={gownColor} />
+          <group position={[0, skirtH - 0.02, 0]}>
+            <RealisticPrincessDoll
+              color={bodiceColor}
+              accentColor={design.pipingColor || '#fff8ed'}
+              withMiniSkirt={false}
+              scale={design.tiers === 1 ? 1.25 : design.tiers === 2 ? 1.15 : 1.05}
+            />
+          </group>
+        </group>
+      </group>
+    );
+  }
 
   return (
     <group>
@@ -2295,9 +2930,11 @@ function EditorWorld({ design, selectedId, onSelect, onMove, onMoveText }) {
   const { camera, gl } = useThree();
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const pointer = useMemo(() => new THREE.Vector2(), []);
-  const top = design.tiers * TIER_HEIGHT;
-  const topRadius = 0.9 - (design.tiers - 1) * 0.16;
-  const focusY = Math.max(0.55, (design.tiers * TIER_HEIGHT) / 2);
+  const isDoll = design.shape === 'doll';
+  const dollLayout = isDoll ? getDollLayout(design.tiers) : null;
+  const top = isDoll ? dollLayout.waistY : design.tiers * TIER_HEIGHT;
+  const topRadius = isDoll ? dollLayout.skirtR : 0.9 - (design.tiers - 1) * 0.16;
+  const focusY = isDoll ? Math.max(0.85, (dollLayout.waistY + 0.55) / 2) : Math.max(0.55, (design.tiers * TIER_HEIGHT) / 2);
 
   const tierColors = Array.isArray(design.tierColors) ? design.tierColors : [];
   const topTierColor = tierColors[design.tiers - 1] || design.icingColor;

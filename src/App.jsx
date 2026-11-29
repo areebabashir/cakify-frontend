@@ -36,6 +36,7 @@ import {
   MapPin,
   Check,
   Plus,
+  Wand2,
 } from 'lucide-react';
 import CakeScene, { newDecoration, decorationTypes } from './CakeScene.jsx';
 import { templates, templateCategories } from './templates.js';
@@ -105,6 +106,7 @@ const swatches = [
 const money = (n) => `PKR ${Number(n || 0).toLocaleString('en-PK')}`;
 
 const deco = {
+  doll: 450,
   flower: 180,
   marigold: 160,
   dholki: 380,
@@ -126,6 +128,7 @@ const deco = {
 };
 
 const decoMeta = {
+  doll: { label: 'Princess Doll', Icon: Wand2 },
   flower: { label: 'Sugar Rose', Icon: Flower2 },
   marigold: { label: 'Marigold', Icon: Sun },
   dholki: { label: 'Mehndi Dholki', Icon: Drum },
@@ -147,7 +150,7 @@ const decoMeta = {
 };
 
 const estimate = (d) =>
-  (d.shape === 'heart' ? 2300 : d.shape === 'square' ? 2100 : 1800) +
+  (d.shape === 'doll' ? 2800 : d.shape === 'heart' ? 2300 : d.shape === 'square' ? 2100 : 1800) +
   (d.tiers - 1) * 900 +
   ({ '6 inch': 0, '8 inch': 700, '10 inch': 1400 }[d.size] || 0) +
   ({ vanilla: 0, chocolate: 250, 'red velvet': 450, lemon: 200 }[d.flavour] || 0) +
@@ -200,6 +203,13 @@ const heroShowcaseItems = [
     subtitle: '3-Tier Ombré Floral & Butterfly',
     templateId: 'wedding',
     design: heroCakeDesign,
+  },
+  {
+    key: 'princess',
+    label: 'Princess Doll',
+    subtitle: '3D Barbie Ballgown & Pearl Swags',
+    templateId: 'barbie-pink-princess',
+    design: hydrateTemplate(templates.find((t) => t.id === 'barbie-pink-princess') || templates[0]),
   },
   {
     key: 'mehndi',
@@ -295,10 +305,10 @@ function Landing() {
     fetchAllBakeries().then(setPartnerBakeries);
   }, []);
 
-  const featuredTabs = ['Featured', 'Mehndi', 'Graduation', 'Nikah', 'Wedding', 'Birthday'];
+  const featuredTabs = ['Featured', 'Princess', 'Mehndi', 'Graduation', 'Nikah', 'Wedding', 'Birthday'];
   const shownTemplates =
     collectionTab === 'Featured'
-      ? ['mehndi-dholki', 'grad-black-gold', 'nikah-crescent', 'baraat-bridal', 'bdy-coquette-luxe', 'chocolate']
+      ? ['barbie-pink-princess', 'purple-butterfly-doll', 'mehndi-dholki', 'grad-black-gold', 'nikah-crescent', 'bdy-coquette-luxe']
           .map((id) => templates.find((t) => t.id === id))
           .filter(Boolean)
       : templates.filter((t) => t.category === collectionTab).slice(0, 6);
@@ -939,7 +949,7 @@ function Studio() {
   const importJSON = async (e) => {
     try {
       const parsed = JSON.parse(await e.target.files[0].text());
-      if (!['round', 'square', 'heart'].includes(parsed.shape) || !Array.isArray(parsed.objects))
+      if (!['round', 'square', 'heart', 'doll'].includes(parsed.shape) || !Array.isArray(parsed.objects))
         throw Error('Invalid cake design');
       change({ ...initial, ...parsed });
       setSelected(null);
@@ -1188,9 +1198,18 @@ function Studio() {
             <>
               <Field label="Cake shape">
                 <div className="pill-row">
-                  {['round', 'square', 'heart'].map((x) => (
-                    <button className={design.shape === x ? 'pill active' : 'pill'} key={x} onClick={() => update('shape', x)}>
-                      {x}
+                  {[
+                    ['round', 'Round'],
+                    ['square', 'Square'],
+                    ['heart', 'Heart'],
+                    ['doll', 'Princess Doll'],
+                  ].map(([val, label]) => (
+                    <button
+                      className={design.shape === val ? 'pill active' : 'pill'}
+                      key={val}
+                      onClick={() => update('shape', val)}
+                    >
+                      {label}
                     </button>
                   ))}
                 </div>

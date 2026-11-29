@@ -118,6 +118,12 @@
 .template-art.square .tier-mini{border-radius:4px}
 .template-art.square .tier-mini:before{border-radius:3px;height:10px;top:-4px}
 .template-art.heart .tier-mini{border-radius:26px 26px 14px 14px}
+.template-art.doll .cake-stack{position:relative;padding-top:30px}
+.template-art.doll .cake-stack:before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#f7d6be,#dfa988);box-shadow:0 -4px 0 2px #e2b254,0 16px 0 -2px var(--top-tone,var(--tone))}
+.template-art.doll .tier-1{border-radius:55% 55% 18% 18% / 75% 75% 18% 18%;height:82px;width:140px}
+.template-art.doll.tiers-2 .tier-1,.template-art.doll.tiers-3 .tier-1{border-radius:10px 10px 14px 14px;height:56px}
+.template-art.doll.tiers-2 .tier-2,.template-art.doll.tiers-3 .tier-3{border-radius:55% 55% 16% 16% / 80% 80% 16% 16%;height:68px}
+.template-art.doll .tier-mini:before{display:none}
 .art-badge{position:absolute;top:12px;left:12px;background:rgba(255,253,249,.9);border:1px solid #e7dacb;padding:4px 10px;border-radius:999px;font-size:10px;font-weight:600;color:#5e4a3e;letter-spacing:.4px}
 
 /* Featured Template Cards */
