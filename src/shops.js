@@ -7,6 +7,10 @@ const BAKER_SESSION_KEY = 'cake-studio-baker-session-v1';
 
 export const DECO_PRICES = {
   doll: 450,
+  kaaba: 480,
+  chocbar: 190,
+  ferrero: 210,
+  wafer: 160,
   flower: 180,
   marigold: 160,
   dholki: 380,
@@ -27,7 +31,7 @@ export const DECO_PRICES = {
   leaf: 100,
 };
 
-export const BAKERY_SPECIALTIES = ['Princess', 'Mehndi', 'Nikah', 'Wedding', 'Graduation', 'Birthday', 'Chocolate', 'Luxury', 'Vintage', 'Floral'];
+export const BAKERY_SPECIALTIES = ['Princess', 'Islamic', 'Mehndi', 'Nikah', 'Wedding', 'Graduation', 'Birthday', 'Chocolate', 'Luxury', 'Vintage', 'Floral'];
 export const PAKISTAN_CITIES = ['Lahore', 'Karachi', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar'];
 
 export const BAKER_PACKAGES = [
@@ -245,14 +249,15 @@ export function estimateForBakery(design, bakery = null) {
           ? Number(cp?.square) || 2100
           : Number(cp?.round) || 1800;
   const perTier = Number(cp?.tierAdd) >= 0 && cp?.tierAdd !== undefined ? Number(cp.tierAdd) : 900;
-  const frostingAdd = { buttercream: 0, fondant: 350, 'whipped cream': 200, ganache: 400 }[design.frosting] || 0;
+  const frostingAdd = { buttercream: 0, fondant: 350, 'whipped cream': 200, ganache: 400, naked: 250 }[design.frosting] || 0;
+  const textureAdd = { smooth: 0, ribbed: 200, crumb: 250, mosque: 350 }[design.texture] || 0;
   return (
     shapeBase +
     (Math.max(1, Number(design.tiers || 1)) - 1) * perTier +
     ({ '6 inch': 0, '8 inch': 700, '10 inch': 1400 }[design.size] || 0) +
     ({ vanilla: 0, chocolate: 250, 'red velvet': 450, lemon: 200 }[design.flavour] || 0) +
     frostingAdd +
-    (design.texture === 'ribbed' ? 200 : 0) +
+    textureAdd +
     (design.piping && design.piping !== 'none' ? 250 : 0) +
     (design.drip && design.drip !== 'none' ? 300 : 0) +
     (design.objects || []).reduce((s, o) => s + (DECO_PRICES[o.type] || 0), 0)

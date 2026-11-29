@@ -107,6 +107,10 @@ const money = (n) => `PKR ${Number(n || 0).toLocaleString('en-PK')}`;
 
 const deco = {
   doll: 450,
+  kaaba: 480,
+  chocbar: 190,
+  ferrero: 210,
+  wafer: 160,
   flower: 180,
   marigold: 160,
   dholki: 380,
@@ -129,6 +133,10 @@ const deco = {
 
 const decoMeta = {
   doll: { label: 'Princess Doll', Icon: Wand2 },
+  kaaba: { label: 'Hajj Kaaba', Icon: MoonStar },
+  chocbar: { label: 'Choc Bar', Icon: Cookie },
+  ferrero: { label: 'Ferrero Gold', Icon: Gem },
+  wafer: { label: 'Wafer Sticks', Icon: Candy },
   flower: { label: 'Sugar Rose', Icon: Flower2 },
   marigold: { label: 'Marigold', Icon: Sun },
   dholki: { label: 'Mehndi Dholki', Icon: Drum },
@@ -210,6 +218,20 @@ const heroShowcaseItems = [
     subtitle: '3D Barbie Ballgown & Pearl Swags',
     templateId: 'barbie-pink-princess',
     design: hydrateTemplate(templates.find((t) => t.id === 'barbie-pink-princess') || templates[0]),
+  },
+  {
+    key: 'hajj',
+    label: 'Hajj Mubarak',
+    subtitle: '3D Kaaba, Mosque Skyline & Signpost',
+    templateId: 'hajj-mubarak',
+    design: hydrateTemplate(templates.find((t) => t.id === 'hajj-mubarak') || templates[0]),
+  },
+  {
+    key: 'chocolate',
+    label: 'Choc Overload',
+    subtitle: 'Belgian Bars, Ferrero & Crumb Coat',
+    templateId: 'chocolate-overload',
+    design: hydrateTemplate(templates.find((t) => t.id === 'chocolate-overload') || templates[0]),
   },
   {
     key: 'mehndi',
@@ -305,10 +327,10 @@ function Landing() {
     fetchAllBakeries().then(setPartnerBakeries);
   }, []);
 
-  const featuredTabs = ['Featured', 'Princess', 'Mehndi', 'Graduation', 'Nikah', 'Wedding', 'Birthday'];
+  const featuredTabs = ['Featured', 'Princess', 'Islamic', 'Chocolate', 'Mehndi', 'Graduation', 'Nikah', 'Birthday'];
   const shownTemplates =
     collectionTab === 'Featured'
-      ? ['barbie-pink-princess', 'purple-butterfly-doll', 'mehndi-dholki', 'grad-black-gold', 'nikah-crescent', 'bdy-coquette-luxe']
+      ? ['barbie-pink-princess', 'hajj-mubarak', 'chocolate-overload', 'fudge-naked-layer', 'summer-berry-sponge', 'mehndi-dholki']
           .map((id) => templates.find((t) => t.id === id))
           .filter(Boolean)
       : templates.filter((t) => t.category === collectionTab).slice(0, 6);
@@ -1244,15 +1266,30 @@ function Studio() {
             <>
               <Field label="Frosting material">
                 <select value={design.frosting} onChange={(e) => update('frosting', e.target.value)}>
-                  {['buttercream', 'fondant', 'whipped cream', 'ganache'].map((x) => (
-                    <option key={x}>{x}</option>
+                  {[
+                    ['buttercream', 'Buttercream'],
+                    ['fondant', 'Smooth Fondant'],
+                    ['whipped cream', 'Whipped Cream'],
+                    ['ganache', 'Glossy Ganache'],
+                    ['naked', 'Naked Exposed Sponge Layers'],
+                  ].map(([val, label]) => (
+                    <option key={val} value={val}>
+                      {label}
+                    </option>
                   ))}
                 </select>
               </Field>
               <Field label="Surface texture">
                 <select value={design.texture} onChange={(e) => update('texture', e.target.value)}>
-                  {['smooth', 'ribbed'].map((x) => (
-                    <option key={x}>{x}</option>
+                  {[
+                    ['smooth', 'Smooth'],
+                    ['ribbed', 'Ribbed Flutes'],
+                    ['crumb', 'Chocolate Crumb Coat'],
+                    ['mosque', 'Mosque Skyline Wrap'],
+                  ].map(([val, label]) => (
+                    <option key={val} value={val}>
+                      {label}
+                    </option>
                   ))}
                 </select>
               </Field>

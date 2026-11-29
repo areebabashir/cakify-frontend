@@ -6,6 +6,10 @@ import * as THREE from 'three';
 const TIER_HEIGHT = 0.72;
 const TYPES = [
   'doll',
+  'kaaba',
+  'chocbar',
+  'ferrero',
+  'wafer',
   'flower',
   'marigold',
   'dholki',
@@ -29,6 +33,10 @@ export const decorationTypes = TYPES;
 
 const DEFAULT_DECO_COLORS = {
   doll: '#f28cb1',
+  kaaba: '#18181b',
+  chocbar: '#4a2617',
+  ferrero: '#e2bd5d',
+  wafer: '#5a3220',
   flower: '#f4b6c2',
   marigold: '#f59e0b',
   dholki: '#8c3f21',
@@ -1856,10 +1864,204 @@ function RealisticPrincessDoll({ color = '#f28cb1', accentColor = '#fff6f9', wit
   );
 }
 
+/* ── 20. Hajj & Umrah 3D Kaaba Centerpiece with Gold Kiswah, Signpost & Tasbeeh ── */
+function RealisticKaaba({ color = '#18181b' }) {
+  const { signTex, tasbeehPts } = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 192;
+    const ctx = canvas.getContext('2d');
+    let tex = null;
+    if (ctx) {
+      ctx.fillStyle = '#5c3b22';
+      ctx.fillRect(0, 0, 256, 192);
+      ctx.fillStyle = '#f5d782';
+      ctx.font = '700 38px "DM Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('MAKKAH', 128, 36);
+      ctx.fillText('MADINA', 128, 96);
+      ctx.fillText('HAJJ', 128, 156);
+      tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+    }
+    const beads = Array.from({ length: 13 }, (_, i) => {
+      const t = i / 12;
+      const a = -0.7 + t * 2.1;
+      return [Math.cos(a) * 0.165, 0.016, Math.sin(a) * 0.165];
+    });
+    return { signTex: tex, tasbeehPts: beads };
+  }, []);
+
+  useEffect(() => () => { if (signTex) signTex.dispose(); }, [signTex]);
+
+  return (
+    <group>
+      {/* Marble plinth base (Shadherwan) */}
+      <mesh position={[0, 0.012, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.27, 0.024, 0.27]} />
+        <meshPhysicalMaterial color="#f2ece2" roughness={0.3} clearcoat={0.35} />
+      </mesh>
+      {/* Main velvet-black Kiswah Kaaba cube */}
+      <mesh position={[0, 0.145, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.23, 0.25, 0.23]} />
+        <meshPhysicalMaterial color={color} roughness={0.78} sheen={0.45} sheenColor="#2f2a24" />
+      </mesh>
+      {/* Gleaming gold Hizam calligraphy band around upper third */}
+      <mesh position={[0, 0.205, 0]}>
+        <boxGeometry args={[0.236, 0.032, 0.236]} />
+        <meshPhysicalMaterial color="#e5be5c" roughness={0.2} metalness={0.88} clearcoat={0.6} />
+      </mesh>
+      <mesh position={[0, 0.175, 0]}>
+        <boxGeometry args={[0.234, 0.008, 0.234]} />
+        <meshPhysicalMaterial color="#d4aa48" roughness={0.22} metalness={0.86} />
+      </mesh>
+      {/* Ornate Golden Kaaba Door (Bab al-Kaaba) on front face */}
+      <mesh position={[0.032, 0.115, 0.117]} castShadow>
+        <boxGeometry args={[0.056, 0.105, 0.008]} />
+        <meshPhysicalMaterial color="#ecc76b" roughness={0.16} metalness={0.92} clearcoat={0.75} />
+      </mesh>
+      {/* Gold decorative medallions on sides */}
+      {[-0.055, 0.055].map((x, i) => (
+        <mesh key={'km' + i} position={[x, 0.13, 0.117]}>
+          <octahedronGeometry args={[0.014, 0]} />
+          <meshPhysicalMaterial color="#e6c166" roughness={0.18} metalness={0.9} />
+        </mesh>
+      ))}
+      {/* Hajar al-Aswad silver frame at front-right corner */}
+      <mesh position={[0.114, 0.085, 0.114]} rotation={[0, Math.PI / 4, 0]}>
+        <torusGeometry args={[0.016, 0.0045, 8, 16]} />
+        <meshPhysicalMaterial color="#d8dde4" roughness={0.14} metalness={0.95} />
+      </mesh>
+
+      {/* Miniature Makkah / Madina wooden signpost beside Kaaba */}
+      <group position={[0.2, 0, -0.05]} rotation={[0, -0.35, 0]}>
+        <mesh position={[0, 0.16, 0]} castShadow>
+          <cylinderGeometry args={[0.009, 0.011, 0.32, 10]} />
+          <meshStandardMaterial color="#5c3b22" roughness={0.75} />
+        </mesh>
+        {[0.27, 0.215, 0.16].map((y, idx) => (
+          <mesh key={'sp' + idx} position={[idx % 2 === 0 ? 0.015 : -0.015, y, 0]} rotation={[0, idx * 0.14 - 0.1, 0]} castShadow>
+            <boxGeometry args={[0.13, 0.038, 0.012]} />
+            <meshPhysicalMaterial map={signTex} color="#ffffff" roughness={0.55} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Draped black & gold Tasbeeh prayer beads */}
+      {tasbeehPts.map((pos, i) => (
+        <mesh key={'tb' + i} position={pos} castShadow>
+          <sphereGeometry args={[0.014, 10, 8]} />
+          <meshPhysicalMaterial
+            color={i % 4 === 0 ? '#e5be5c' : '#1b1a1e'}
+            roughness={0.2}
+            metalness={i % 4 === 0 ? 0.88 : 0.1}
+            clearcoat={0.85}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/* ── 21. Sculpted Segmented Belgian Chocolate Bar Topper ── */
+function RealisticChocBar({ color = '#4a2617' }) {
+  const squares = [];
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 2; c++) {
+      squares.push({ x: (c - 0.5) * 0.072, y: 0.065 + r * 0.072 });
+    }
+  }
+  return (
+    <group rotation={[-0.24, 0.15, 0.18]}>
+      {/* Base chocolate slab */}
+      <mesh position={[0, 0.135, 0]} castShadow>
+        <boxGeometry args={[0.156, 0.23, 0.024]} />
+        <meshPhysicalMaterial color={color} roughness={0.22} clearcoat={0.55} clearcoatRoughness={0.18} />
+      </mesh>
+      {/* 6 raised beveled chocolate squares */}
+      {squares.map((sq, i) => (
+        <mesh key={i} position={[sq.x, sq.y, 0.014]} castShadow>
+          <boxGeometry args={[0.06, 0.06, 0.012]} />
+          <meshPhysicalMaterial color={color} roughness={0.2} clearcoat={0.62} clearcoatRoughness={0.16} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/* ── 22. Gold-Foil Ferrero Rocher / Chocolate Sphere in Fluted Cup ── */
+function RealisticFerrero({ color = '#e2bd5d' }) {
+  const isMetallicGold = color.toLowerCase() === '#e2bd5d' || color.toLowerCase() === '#d4af37';
+  return (
+    <group>
+      {/* Dark fluted patisserie paper cup */}
+      <mesh position={[0, 0.028, 0]} castShadow>
+        <cylinderGeometry args={[0.088, 0.062, 0.056, 20]} />
+        <meshStandardMaterial color="#3b2316" roughness={0.88} />
+      </mesh>
+      {/* Crinkled gold foil or smooth white/milk chocolate sphere */}
+      <mesh position={[0, 0.095, 0]} castShadow>
+        <icosahedronGeometry args={[0.076, isMetallicGold ? 2 : 4]} />
+        <meshPhysicalMaterial
+          color={color}
+          roughness={isMetallicGold ? 0.22 : 0.18}
+          metalness={isMetallicGold ? 0.88 : 0.04}
+          clearcoat={0.75}
+          clearcoatRoughness={0.14}
+          flatShading={isMetallicGold}
+        />
+      </mesh>
+      {/* Tiny signature white & gold oval sticker on top when gold foil */}
+      {isMetallicGold && (
+        <mesh position={[0, 0.172, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[1.35, 0.85, 1]}>
+          <circleGeometry args={[0.026, 16]} />
+          <meshStandardMaterial color="#fffaf0" roughness={0.45} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+/* ── 23. Crisp Rolled Chocolate Wafer / Pocky Sticks Bundle ── */
+function RealisticWafer({ color = '#5a3220' }) {
+  const sticks = [
+    { pos: [-0.032, 0.16, 0.01], rot: [0.12, 0.2, 0.22], len: 0.36 },
+    { pos: [0.028, 0.18, -0.01], rot: [-0.1, -0.15, -0.16], len: 0.42 },
+    { pos: [0.0, 0.14, 0.026], rot: [0.22, 0.1, -0.06], len: 0.32 },
+  ];
+  return (
+    <group>
+      {sticks.map((s, i) => (
+        <group key={i} position={s.pos} rotation={s.rot}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.016, 0.016, s.len, 14]} />
+            <meshPhysicalMaterial color={color} roughness={0.34} clearcoat={0.45} clearcoatRoughness={0.22} />
+          </mesh>
+          {/* Crisp biscuit core peek at top tip */}
+          <mesh position={[0, s.len / 2 + 0.002, 0]}>
+            <cylinderGeometry args={[0.013, 0.013, 0.008, 12]} />
+            <meshStandardMaterial color="#d9b27c" roughness={0.8} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 function DecorationShape({ object }) {
   switch (object.type) {
     case 'doll':
       return <RealisticPrincessDoll color={object.color} withMiniSkirt />;
+    case 'kaaba':
+      return <RealisticKaaba color={object.color} />;
+    case 'chocbar':
+      return <RealisticChocBar color={object.color} />;
+    case 'ferrero':
+      return <RealisticFerrero color={object.color} />;
+    case 'wafer':
+      return <RealisticWafer color={object.color} />;
     case 'flower':
       return <SugarRose color={object.color} />;
     case 'marigold':
@@ -2334,23 +2536,141 @@ function PipingDetail({ shape, radius: r, design }) {
   );
 }
 
-/* ── Ribbing texture ── */
+/* ── Surface Textures: Ribbing, Chocolate Crumb Coat, and Islamic Mosque Skyline Wrap ── */
 function RibbingDetail({ shape, radius: r, color, design }) {
-  if (design.texture !== 'ribbed') return null;
-  const count = shape === 'square' ? 60 : 80;
-  return (
-    <group>
-      {Array.from({ length: count }, (_, i) => {
-        const [x, z] = perimeter(shape, r * 1.003, i / count);
-        return (
-          <mesh key={i} position={[x, TIER_HEIGHT / 2, z]}>
-            <cylinderGeometry args={[0.012, 0.012, TIER_HEIGHT - 0.05, 6]} />
-            <meshPhysicalMaterial color={color} roughness={0.82} clearcoat={0.06} />
+  const mosqueTex = useMemo(() => {
+    if (design.texture !== 'mosque') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, 1024, 256);
+
+    // Repeating silhouette of domes, minarets & arches along the bottom border
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(0, 224, 1024, 32);
+
+    const units = 4;
+    const unitW = 1024 / units;
+    for (let u = 0; u < units; u++) {
+      const ox = u * unitW;
+      // Central grand dome
+      ctx.beginPath();
+      ctx.moveTo(ox + unitW * 0.32, 224);
+      ctx.quadraticCurveTo(ox + unitW * 0.32, 118, ox + unitW * 0.5, 92);
+      ctx.quadraticCurveTo(ox + unitW * 0.68, 118, ox + unitW * 0.68, 224);
+      ctx.closePath();
+      ctx.fill();
+      // Gold finial crescent spire
+      ctx.fillStyle = '#e2bd5d';
+      ctx.fillRect(ox + unitW * 0.5 - 2, 66, 4, 28);
+      ctx.beginPath();
+      ctx.arc(ox + unitW * 0.5, 62, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Side domes
+      ctx.fillStyle = '#18181b';
+      [0.24, 0.76].forEach((fx) => {
+        ctx.beginPath();
+        ctx.arc(ox + unitW * fx, 198, 24, Math.PI, 0);
+        ctx.lineTo(ox + unitW * fx + 24, 224);
+        ctx.lineTo(ox + unitW * fx - 24, 224);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      // Slender flanking minarets
+      [0.11, 0.89].forEach((fx) => {
+        const mx = ox + unitW * fx;
+        ctx.fillStyle = '#18181b';
+        ctx.fillRect(mx - 7, 86, 14, 138);
+        ctx.fillRect(mx - 12, 112, 24, 7);
+        ctx.beginPath();
+        ctx.moveTo(mx - 8, 86);
+        ctx.lineTo(mx, 56);
+        ctx.lineTo(mx + 8, 86);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#e2bd5d';
+        ctx.fillRect(mx - 1.5, 44, 3, 14);
+      });
+
+      // Gold arch trim accents
+      ctx.strokeStyle = '#e2bd5d';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(ox + unitW * 0.5, 224, 22, Math.PI, 0);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }, [design.texture]);
+
+  useEffect(() => () => { if (mosqueTex) mosqueTex.dispose(); }, [mosqueTex]);
+
+  const crumbData = useMemo(() => {
+    if (design.texture !== 'crumb') return [];
+    const items = [];
+    const rings = 9;
+    const perRing = shape === 'square' ? 36 : 44;
+    for (let row = 0; row < rings; row++) {
+      const y = 0.06 + (row / (rings - 1)) * (TIER_HEIGHT - 0.12);
+      for (let i = 0; i < perRing; i++) {
+        const jitterU = (((row * 17 + i * 31) % 19) / 19 - 0.5) * 0.012;
+        const u = (i / perRing + row * 0.011 + jitterU + 1) % 1;
+        const [x, z] = perimeter(shape, r * 1.006, u);
+        const s = 0.016 + ((i * 7 + row * 13) % 5) * 0.004;
+        items.push({ pos: [x, y, z], rot: [(i * 1.3) % 3, (row * 1.7) % 3, (i + row) % 3], scale: [s * 1.4, s * 0.7, s] });
+      }
+    }
+    return items;
+  }, [design.texture, shape, r]);
+
+  if (design.texture === 'ribbed') {
+    const count = shape === 'square' ? 60 : 80;
+    return (
+      <group>
+        {Array.from({ length: count }, (_, i) => {
+          const [x, z] = perimeter(shape, r * 1.003, i / count);
+          return (
+            <mesh key={i} position={[x, TIER_HEIGHT / 2, z]}>
+              <cylinderGeometry args={[0.012, 0.012, TIER_HEIGHT - 0.05, 6]} />
+              <meshPhysicalMaterial color={color} roughness={0.82} clearcoat={0.06} />
+            </mesh>
+          );
+        })}
+      </group>
+    );
+  }
+
+  if (design.texture === 'crumb') {
+    const crumbColor = isDarkHex(color) ? '#3b1e12' : '#4a2819';
+    return (
+      <group>
+        {crumbData.map((c, i) => (
+          <mesh key={i} position={c.pos} rotation={c.rot} scale={c.scale}>
+            <dodecahedronGeometry args={[1, 0]} />
+            <meshPhysicalMaterial color={crumbColor} roughness={0.68} clearcoat={0.18} />
           </mesh>
-        );
-      })}
-    </group>
-  );
+        ))}
+      </group>
+    );
+  }
+
+  if (design.texture === 'mosque' && mosqueTex && shape === 'round') {
+    return (
+      <mesh position={[0, 0.24, 0]}>
+        <cylinderGeometry args={[r + 0.008, r + 0.008, 0.44, 64, 1, true]} />
+        <meshStandardMaterial map={mosqueTex} transparent depthWrite={false} roughness={0.45} />
+      </mesh>
+    );
+  }
+
+  return null;
 }
 
 /* ── Drip styles & material presets ── */
@@ -2802,7 +3122,70 @@ function CakeMessage({
   );
 }
 
-/* ── Main cake mesh (tiers with per-tier & top-surface colors + Princess Doll ballgown mode) ── */
+/* ── Naked / Exposed-Sponge Layered Tier (3 moist sponge layers + 2 lush cream/fudge fillings) ── */
+function NakedTierLayers({ shape, radius, fillingColor, flavour, topColor, design }) {
+  const spongeHex =
+    { vanilla: '#d4a359', chocolate: '#361c12', 'red velvet': '#781d25', lemon: '#dec45b' }[flavour] || '#d4a359';
+  const fillMat = frostingMaterial({ ...design, frosting: 'whipped cream' }, fillingColor);
+  const topMat = frostingMaterial({ ...design, frosting: 'buttercream' }, topColor || fillingColor);
+  const spongeH = 0.16;
+  const fillH = 0.095;
+  const spongeYs = [0.085, 0.34, 0.595];
+  const fillYs = [0.212, 0.468];
+
+  const renderDisc = (r, h, matProps) => {
+    if (shape === 'square') return <boxGeometry args={[r * 2, h, r * 2]} />;
+    if (shape === 'heart') return <HeartGeometry radius={r} height={h} />;
+    return <cylinderGeometry args={[r, r, h, 56]} />;
+  };
+
+  // Peek-out whipped cream / berry dollops between naked sponge layers
+  const puffCount = shape === 'square' ? 24 : 30;
+  const showBerries = flavour !== 'chocolate' && !isDarkHex(fillingColor);
+
+  return (
+    <group>
+      {/* 3 Exposed moist sponge layers */}
+      {spongeYs.map((y, idx) => (
+        <mesh key={'sp' + idx} position={[0, y, 0]} castShadow receiveShadow>
+          {renderDisc(radius * 0.995, spongeH)}
+          <meshStandardMaterial color={spongeHex} roughness={0.94} metalness={0} />
+        </mesh>
+      ))}
+      {/* 2 Thick cream / chocolate fudge filling layers */}
+      {fillYs.map((y, idx) => (
+        <group key={'fl' + idx} position={[0, y, 0]}>
+          <mesh castShadow receiveShadow>
+            {renderDisc(radius * 0.985, fillH)}
+            <meshPhysicalMaterial {...fillMat} />
+          </mesh>
+          {/* Organic piped cream / fudge edge puffs (and berry peeks on vanilla/lemon Victoria sponge) */}
+          {Array.from({ length: puffCount }, (_, i) => {
+            const [x, z] = perimeter(shape, radius * 0.985, i / puffCount);
+            const isBerry = showBerries && i % 3 === 0;
+            return (
+              <mesh key={i} position={[x, 0, z]} scale={[1.15, 0.85, 1.15]} castShadow>
+                <sphereGeometry args={[isBerry ? 0.044 : 0.048, 10, 8]} />
+                {isBerry ? (
+                  <meshPhysicalMaterial color={i % 6 === 0 ? '#b81d38' : '#2d2754'} roughness={0.25} clearcoat={0.85} />
+                ) : (
+                  <meshPhysicalMaterial {...fillMat} />
+                )}
+              </mesh>
+            );
+          })}
+        </group>
+      ))}
+      {/* Smooth iced top surface cap */}
+      <mesh position={[0, TIER_HEIGHT - 0.02, 0]} castShadow receiveShadow>
+        {renderDisc(radius * 0.99, 0.045)}
+        <meshPhysicalMaterial {...topMat} />
+      </mesh>
+    </group>
+  );
+}
+
+/* ── Main cake mesh (tiers with per-tier & top-surface colors + Princess Doll + Naked Sponge mode) ── */
 function CakeMesh({ design, cakeMeshes }) {
   cakeMeshes.current.length = design.tiers;
   const tierColors = Array.isArray(design.tierColors) ? design.tierColors : [];
@@ -2879,16 +3262,18 @@ function CakeMesh({ design, cakeMeshes }) {
         const matProps = frostingMaterial(design, tierColor);
         const hasCustomTop = Boolean(design.topColor && design.topColor.toLowerCase() !== tierColor.toLowerCase());
 
+        const isNaked = design.frosting === 'naked';
+
         return (
           <group key={i} position={[0, y, 0]}>
-            {/* Main cake tier body */}
+            {/* Main cake tier body (invisible raycast collider when naked layered sponge renders visibly) */}
             <mesh
               ref={(el) => {
                 cakeMeshes.current[i] = el;
               }}
               userData={{ cakeSurface: true }}
-              castShadow
-              receiveShadow
+              castShadow={!isNaked}
+              receiveShadow={!isNaked}
               position={[0, TIER_HEIGHT / 2, 0]}
             >
               {design.shape === 'square' ? (
@@ -2898,20 +3283,36 @@ function CakeMesh({ design, cakeMeshes }) {
               ) : (
                 <RoundedCakeGeometry radius={radius} height={TIER_HEIGHT} />
               )}
-              <meshPhysicalMaterial {...matProps} />
+              {isNaked ? (
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              ) : (
+                <meshPhysicalMaterial {...matProps} />
+              )}
             </mesh>
 
+            {/* Visible multi-layer exposed sponge & cream/fudge filling for Naked cakes */}
+            {isNaked && (
+              <NakedTierLayers
+                shape={design.shape}
+                radius={radius}
+                fillingColor={tierColor}
+                flavour={design.flavour}
+                topColor={design.topColor}
+                design={design}
+              />
+            )}
+
             {/* Independent top surface color cap */}
-            {hasCustomTop && (
+            {!isNaked && hasCustomTop && (
               <TopSurfaceCap shape={design.shape} radius={radius} color={design.topColor} design={design} />
             )}
 
             {/* Subtle sponge peek between tiers */}
-            {i > 0 && design.shape === 'round' && <SpongeLayer radius={radius} y={0} flavour={design.flavour} />}
+            {!isNaked && i > 0 && design.shape === 'round' && <SpongeLayer radius={radius} y={0} flavour={design.flavour} />}
 
             {/* Surface details */}
             <PipingDetail shape={design.shape} radius={radius} design={design} />
-            <RibbingDetail shape={design.shape} radius={radius} color={tierColor} design={design} />
+            {!isNaked && <RibbingDetail shape={design.shape} radius={radius} color={tierColor} design={design} />}
             <DripDetail shape={design.shape} radius={radius} design={design} />
           </group>
         );
